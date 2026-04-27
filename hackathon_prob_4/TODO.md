@@ -1,13 +1,23 @@
-# Fix Plan — Concern Ticketing System
+# Admin Resolved & Escalated Screens + Student Export Dialog
 
-## Steps
-- [x] Step 1: Fix `lib/services/notification_service.dart` (initialize parameter + debugPrint)
-- [x] Step 2: Fix `test/widget_test.dart` (correct package name)
-- [x] Step 3: Fix `lib/models/ticket.dart` (Timestamp → DateTime conversion)
-- [x] Step 4: Fix `lib/screens/staff_dashboard.dart` (remove unused imports + BuildContext lint)
-- [x] Step 5: Fix `lib/screens/splash_screen.dart` (withOpacity + BuildContext lint)
-- [x] Step 6: Fix `lib/screens/admin_dashboard.dart` (withOpacity deprecation)
-- [x] Step 7: Fix `lib/screens/my_tickets_screen.dart` (sort_child_properties_last)
-- [x] Step 8: Fix `lib/screens/submit_concern_screen.dart` (final fields + deprecated params)
-- [x] Step 9: Run `flutter analyze` to verify all issues are resolved
+## Plan
 
+### Files Created:
+1. ✅ `lib/screens/resolved_tickets_screen.dart` — Dedicated screen for resolved tickets with category filter + CSV/PDF export
+2. ✅ `lib/screens/escalated_tickets_screen.dart` — Dedicated screen for escalated tickets with category filter + CSV/PDF export
+
+### Files Edited:
+1. ✅ `lib/screens/admin_dashboard.dart` — Resolved & Escalated metric cards now tappable (navigate to dedicated screens)
+2. ✅ `lib/screens/my_tickets_screen.dart` — Fixed buggy nested exports; replaced with single export button that opens CSV/PDF choice dialog
+3. ✅ `lib/providers/ticket_provider.dart` — Added `resolvedTicketsStream()` and `escalatedTicketsStream()`
+4. ✅ `lib/main.dart` — Registered `/resolved_tickets` and `/escalated_tickets` routes
+
+## Progress
+- [x] Create resolved_tickets_screen.dart
+- [x] Create escalated_tickets_screen.dart
+- [x] Update admin_dashboard.dart
+- [x] Fix my_tickets_screen.dart exports
+- [x] Update ticket_provider.dart
+- [x] Update main.dart routes
+
+## Completed 🎉

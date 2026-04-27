@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
@@ -20,7 +19,7 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
 
   String _selectedCategory = 'Academic';
   bool _isAnonymous = false;
-  final List<File> _attachments = [];
+  final List<XFile> _attachments = [];
   bool _isSubmitting = false;
 
   final List<String> _categories = ['Academic', 'Financial', 'Welfare'];
@@ -31,7 +30,7 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
 
     if (images.isNotEmpty) {
       setState(() {
-        _attachments.addAll(images.map((xfile) => File(xfile.path)));
+        _attachments.addAll(images);
       });
     }
   }
@@ -49,28 +48,41 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      final ticketProvider = Provider.of<TicketProvider>(context, listen: false);
+      final ticketProvider =
+          Provider.of<TicketProvider>(context, listen: false);
       final AppUser? student = authProvider.currentUser;
 
       if (student == null) throw Exception('Not logged in');
 
-      List<String> attachmentUrls = [];
-      if (_attachments.isNotEmpty) {
-        attachmentUrls = await ticketProvider.uploadAttachments(_attachments);
-      }
-
-      await ticketProvider.createTicket(
+      final String ticketId = await ticketProvider.createTicket(
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         category: _selectedCategory,
         isAnonymous: _isAnonymous,
-        attachments: attachmentUrls,
+        attachments: [],
         student: student,
       );
 
+      if (_attachments.isNotEmpty) {
+        ticketProvider.uploadAttachments(_attachments).then((urls) {
+          ticketProvider.updateTicketAttachments(ticketId, urls);
+        }).catchError((error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Attachment upload failed: $error'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+        });
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✅ Concern submitted!'), backgroundColor: Colors.green),
+          const SnackBar(
+              content: Text('✅ Concern submitted!'),
+              backgroundColor: Colors.green),
         );
         Navigator.pop(context);
       }
@@ -89,7 +101,8 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Submit Concern', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Submit Concern',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
@@ -126,7 +139,8 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                 initialValue: _selectedCategory,
                 decoration: InputDecoration(
                   labelText: 'Category',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   filled: true,
                   fillColor: Colors.grey.shade50,
                 ),
@@ -143,7 +157,8 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                 decoration: InputDecoration(
                   labelText: 'Title',
                   hintText: 'Brief summary of your concern',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   filled: true,
                   fillColor: Colors.grey.shade50,
                 ),
@@ -158,7 +173,8 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                 decoration: InputDecoration(
                   labelText: 'Description',
                   hintText: 'Provide detailed information...',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   filled: true,
                   fillColor: Colors.grey.shade50,
                 ),
@@ -195,7 +211,8 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                   children: [
                     const Padding(
                       padding: EdgeInsets.all(12),
-                      child: Text('Attachments', style: TextStyle(fontWeight: FontWeight.w500)),
+                      child: Text('Attachments',
+                          style: TextStyle(fontWeight: FontWeight.w500)),
                     ),
                     if (_attachments.isNotEmpty)
                       Padding(
@@ -204,9 +221,9 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                           spacing: 8,
                           children: _attachments.asMap().entries.map((entry) {
                             int index = entry.key;
-                            File file = entry.value;
+                            XFile file = entry.value;
                             return Chip(
-                              label: Text(file.path.split('/').last, maxLines: 1),
+                              label: Text(file.name, maxLines: 1),
                               onDeleted: () => _removeAttachment(index),
                             );
                           }).toList(),
@@ -218,7 +235,8 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                         onPressed: _pickAttachment,
                         icon: const Icon(Icons.attach_file, size: 18),
                         label: const Text('Add Files'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.grey),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.grey),
                       ),
                     ),
                   ],
@@ -234,11 +252,14 @@ class _SubmitConcernScreenState extends State<SubmitConcernScreen> {
                   onPressed: _isSubmitting ? null : _submitConcern,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blue,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   child: _isSubmitting
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('SUBMIT CONCERN', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      : const Text('SUBMIT CONCERN',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],

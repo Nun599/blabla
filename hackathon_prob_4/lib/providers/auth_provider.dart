@@ -44,12 +44,20 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signIn(String email, String password) async {
+  Future<AppUser?> signIn(String email, String password) async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
+      final result = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final appUser = await _loadUserFromDoc(result.user!.uid);
+      _currentUser = appUser;
+      _isLoading = false;
+      notifyListeners();
+      return appUser;
     } catch (e) {
       _isLoading = false;
       notifyListeners();
@@ -57,7 +65,13 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signUp(String email, String password, String name) async {
+  Future<AppUser?> signUp(
+    String email,
+    String password,
+    String name,
+    String role,
+    String department,
+  ) async {
     _isLoading = true;
     notifyListeners();
 
@@ -71,18 +85,34 @@ class AuthProvider extends ChangeNotifier {
         id: result.user!.uid,
         email: email,
         name: name,
-        role: 'student',
-        department: '',
+        role: role,
+        department: department,
         studentId: '',
         program: '',
       );
 
-      await _firestore.collection('users').doc(result.user!.uid).set(user.toMap());
+      await _firestore
+          .collection('users')
+          .doc(result.user!.uid)
+          .set(user.toMap());
+
+      _currentUser = user;
+      _isLoading = false;
+      notifyListeners();
+      return user;
     } catch (e) {
       _isLoading = false;
       notifyListeners();
       rethrow;
     }
+  }
+
+  Future<AppUser?> _loadUserFromDoc(String uid) async {
+    final doc = await _firestore.collection('users').doc(uid).get();
+    if (doc.exists) {
+      return AppUser.fromMap(uid, doc.data()!);
+    }
+    return null;
   }
 
   Future<void> signOut() async {

@@ -11,25 +11,40 @@ class TicketService {
     final DateTime fiveDaysAgo = now.subtract(const Duration(days: 5));
 
     // Check for tickets not read within 2 days
-    final QuerySnapshot unreadTickets = await _firestore
+    final QuerySnapshot unreadTicketsSnapshot = await _firestore
         .collection('tickets')
         .where('status', isEqualTo: 'routed')
-        .where('submittedAt', isLessThan: twoDaysAgo)
         .get();
 
-    for (final doc in unreadTickets.docs) {
+    final unreadTickets = unreadTicketsSnapshot.docs.where((doc) {
+      final submittedAt = doc['submittedAt'];
+      if (submittedAt is Timestamp) {
+        return submittedAt.toDate().isBefore(twoDaysAgo);
+      }
+      return false;
+    });
+
+    for (final doc in unreadTickets) {
       await _escalateTicket(doc.id, 'No read within 2 days (SLA violation)');
     }
 
     // Check for tickets not screened within 5 days
-    final QuerySnapshot unscreenedTickets = await _firestore
+    final QuerySnapshot unscreenedTicketsSnapshot = await _firestore
         .collection('tickets')
         .where('status', isEqualTo: 'read')
-        .where('readAt', isLessThan: fiveDaysAgo)
         .get();
 
-    for (final doc in unscreenedTickets.docs) {
-      await _escalateTicket(doc.id, 'No screening within 5 days (SLA violation)');
+    final unscreenedTickets = unscreenedTicketsSnapshot.docs.where((doc) {
+      final readAt = doc['readAt'];
+      if (readAt is Timestamp) {
+        return readAt.toDate().isBefore(fiveDaysAgo);
+      }
+      return false;
+    });
+
+    for (final doc in unscreenedTickets) {
+      await _escalateTicket(
+          doc.id, 'No screening within 5 days (SLA violation)');
     }
   }
 
@@ -62,7 +77,8 @@ class TicketService {
 
     int total = tickets.docs.length;
     int resolved = tickets.docs.where((d) => d['status'] == 'resolved').length;
-    int escalated = tickets.docs.where((d) => d['status'] == 'escalated').length;
+    int escalated =
+        tickets.docs.where((d) => d['status'] == 'escalated').length;
     int pending = total - resolved - escalated;
 
     // Calculate average response time
@@ -79,7 +95,8 @@ class TicketService {
       }
     }
 
-    final avgResponseTime = countWithRead > 0 ? totalResponseHours / countWithRead : 0;
+    final avgResponseTime =
+        countWithRead > 0 ? totalResponseHours / countWithRead : 0;
     final escalationRate = total > 0 ? (escalated / total) * 100 : 0;
 
     return {
@@ -97,8 +114,18 @@ class TicketService {
     return _firestore
         .collection('audit_logs')
         .where('ticketId', isEqualTo: ticketId)
-        .orderBy('timestamp', descending: false)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => doc.data()).toList());
+        .map((snapshot) {
+      final logs = snapshot.docs.map((doc) => doc.data()).toList();
+      logs.sort((a, b) {
+        final aTs = a['timestamp'];
+        final bTs = b['timestamp'];
+        if (aTs is Timestamp && bTs is Timestamp) {
+          return aTs.compareTo(bTs);
+        }
+        return 0;
+      });
+      return logs;
+    });
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/user.dart';
 import '../providers/auth_provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,8 +15,13 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
+  final _adminCodeController = TextEditingController();
   bool _isLoading = false;
   bool _isLoginMode = true;
+  String _selectedRole = 'student';
+  String _selectedDepartment = 'academic';
+  final List<String> _roles = ['student', 'staff', 'admin'];
+  final List<String> _departments = ['academic', 'financial', 'welfare'];
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -25,21 +31,33 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
 
+      AppUser? user;
       if (_isLoginMode) {
-        await authProvider.signIn(_emailController.text.trim(), _passwordController.text);
+        user = await authProvider.signIn(
+          _emailController.text.trim(),
+          _passwordController.text,
+        );
       } else {
-        await authProvider.signUp(
+        final department = _selectedRole == 'staff'
+            ? _selectedDepartment
+            : _selectedRole == 'admin'
+                ? 'admin'
+                : '';
+        user = await authProvider.signUp(
           _emailController.text.trim(),
           _passwordController.text,
           _nameController.text.trim(),
+          _selectedRole,
+          department,
         );
       }
 
       if (mounted) {
-        final user = authProvider.currentUser;
-        if (user?.role == 'admin') {
+        final role = user?.role ?? authProvider.currentUser?.role;
+        if (role == 'admin') {
           Navigator.pushReplacementNamed(context, '/admin_dashboard');
-        } else if (user?.role == 'dept_staff' || user?.role == 'dept_head') {
+        } else if (role == 'staff' || role == 'dept_staff' ||
+            role == 'dept_head') {
           Navigator.pushReplacementNamed(context, '/staff_dashboard');
         } else {
           Navigator.pushReplacementNamed(context, '/my_tickets');
@@ -136,6 +154,82 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       if (!_isLoginMode) const SizedBox(height: 16),
 
+                      if (!_isLoginMode)
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedRole,
+                          decoration: InputDecoration(
+                            labelText: 'Role',
+                            prefixIcon: const Icon(Icons.badge),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          items: _roles.map((role) {
+                            return DropdownMenuItem(
+                              value: role,
+                              child: Text(role.toUpperCase()),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedRole = value);
+                            }
+                          },
+                        ),
+
+                      if (!_isLoginMode) const SizedBox(height: 16),
+
+                      if (!_isLoginMode && _selectedRole == 'staff')
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedDepartment,
+                          decoration: InputDecoration(
+                            labelText: 'Department',
+                            prefixIcon: const Icon(Icons.account_tree),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          items: _departments.map((department) {
+                            return DropdownMenuItem(
+                              value: department,
+                              child: Text(department.toUpperCase()),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedDepartment = value);
+                            }
+                          },
+                        ),
+
+                      if (!_isLoginMode && _selectedRole == 'admin')
+                        Column(
+                          children: [
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _adminCodeController,
+                              decoration: InputDecoration(
+                                labelText: 'Admin Code',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              validator: (v) {
+                                if (_selectedRole == 'admin') {
+                                  return v == 'ADMIN2026'
+                                      ? null
+                                      : 'Enter valid admin code';
+                                }
+                                return null;
+                              },
+                            ),
+                          ],
+                        ),
+
+                      if (!_isLoginMode && _selectedRole != 'staff')
+                        const SizedBox(height: 16),
+
                       TextFormField(
                         controller: _emailController,
                         decoration: InputDecoration(
@@ -159,7 +253,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        validator: (v) => v!.length < 6 ? 'Password too short' : null,
+                        validator: (v) =>
+                            v!.length < 6 ? 'Password too short' : null,
                       ),
                       const SizedBox(height: 24),
 
@@ -177,26 +272,27 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           child: _isLoading
                               ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
                               : Text(
-                            _isLoginMode ? 'LOGIN' : 'SIGN UP',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                                  _isLoginMode ? 'LOGIN' : 'SIGN UP',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(height: 16),
 
                       TextButton(
-                        onPressed: () => setState(() => _isLoginMode = !_isLoginMode),
+                        onPressed: () =>
+                            setState(() => _isLoginMode = !_isLoginMode),
                         child: Text(
                           _isLoginMode
                               ? "Don't have an account? Sign Up"
@@ -219,6 +315,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
+    _adminCodeController.dispose();
     super.dispose();
   }
 }
